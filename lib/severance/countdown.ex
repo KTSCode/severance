@@ -146,14 +146,34 @@ defmodule Severance.Countdown do
   end
 
   @doc """
+  Returns milliseconds until the next midnight-reset check: the time left
+  before local midnight, capped at one minute.
+
+  BEAM timers count monotonic time, which stops while macOS sleeps, so one
+  timer set for midnight fires late by however long the machine slept.
+  Checking the wall-clock date every minute keeps that delay to a minute of
+  awake time.
+
+  ## Examples
+
+      iex> Severance.Countdown.ms_until_midnight_check(~N[2026-04-09 23:59:30])
+      30000
+
+  """
+  @spec ms_until_midnight_check(NaiveDateTime.t()) :: non_neg_integer()
+  def ms_until_midnight_check(now) do
+    min(ms_until_midnight(now), @wait_poll_ms)
+  end
+
+  @doc """
   Decides the next state for a midnight-reset tick at `current_day`.
 
   Overtime is a single-day opt-out, so once the local date advances past the
   session's day the daemon starts the new day clean: back to severance mode,
-  waiting for the configured shutdown time. The reset timer fires on monotonic
-  time while the interval to midnight is wall-clock, so a DST transition can
-  fire it before the wall clock crosses midnight; in that case the date has
-  not advanced and the session is left untouched.
+  waiting for the configured shutdown time. The reset check runs every minute
+  (see `ms_until_midnight_check/1`), and a DST transition can also fire it
+  before the wall clock crosses midnight. When the date has not advanced, the
+  session is left untouched.
 
   Returns `{:reset, fresh_state}` on a day rollover, or `{:wait, state}` when
   the date has not advanced yet.
@@ -383,7 +403,7 @@ defmodule Severance.Countdown do
   end
 
   defp schedule_midnight_reset do
-    Process.send_after(self(), :midnight_reset, ms_until_midnight(local_now()))
+    Process.send_after(self(), :midnight_reset, ms_until_midnight_check(local_now()))
   end
 
   # Cancels the pending timer (if any) and drains any transition messages
