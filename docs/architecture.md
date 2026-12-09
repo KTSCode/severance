@@ -55,7 +55,8 @@ waiting → gentle → aggressive → final → shutdown | overtime → done
 ```
 
 - On `init`, it schedules a wake-up for T-30 (polling once per minute
-  until then) and a separate timer for the next local midnight.
+  until then) and a separate midnight-reset check that also polls once
+  per minute.
 - At T-30 it enters `gentle` and begins ticking. Each `:tick` recomputes
   the phase from minutes-remaining (`Severance.Phase.phase_for_remaining/1`),
   sends a notification, and re-schedules the next tick at the phase's
@@ -82,9 +83,13 @@ waiting → gentle → aggressive → final → shutdown | overtime → done
   T-0. After `shutdown_time` on a weekday it cancels any in-progress burst
   (tracked in `burst_ref`, plus a mailbox flush of `:overtime_burst`) and
   runs the T-0 severance arm immediately. On weekends it never shuts down.
-- Midnight reset: overtime is a single-day opt-out. The midnight timer
-  resets the session to a fresh severance day once the local date
-  advances, re-arming the next day's shutdown.
+- Midnight reset: overtime is a single-day opt-out. The `:midnight_reset`
+  check runs once per minute (`ms_until_midnight_check/1`) and resets the
+  session to a fresh severance day once the local date advances,
+  re-arming the next day's shutdown. It polls instead of setting one timer
+  for midnight because BEAM timers count monotonic time, which stops while
+  macOS sleeps; a single long timer fired hours late after an overnight
+  sleep and skipped that day's shutdown.
 - Reload (`sev reload`): re-resolves config and re-arms the countdown-start
   timer with the new `shutdown_time`, in place. `mode` and `day` are
   preserved. The struct tracks the pending countdown-start/tick timer in

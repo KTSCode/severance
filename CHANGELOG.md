@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Shutdown no longer skips a day when the Mac sleeps through midnight.
+
 ## [0.25.0] -- 2026-11-19
 
 ### Fixed
