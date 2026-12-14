@@ -562,6 +562,16 @@ defmodule Severance.CountdownTest do
     end
   end
 
+  describe "ms_until_midnight_check/1" do
+    test "caps the delay at one minute when midnight is further away" do
+      assert Countdown.ms_until_midnight_check(~N[2026-04-09 10:00:00]) == 60_000
+    end
+
+    test "returns the time left when midnight is under a minute away" do
+      assert Countdown.ms_until_midnight_check(~N[2026-04-09 23:59:30]) == 30_000
+    end
+  end
+
   describe "weekend detection" do
     test "weekend?/1 returns true for Saturday and Sunday" do
       # 2026-03-28 is a Saturday
